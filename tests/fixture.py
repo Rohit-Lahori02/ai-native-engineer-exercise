@@ -50,10 +50,33 @@ ROWS = [
 ]
 
 
-def build(path: str) -> None:
+# Rows shaped like the awkward cases in the real snapshot. Kept out of ROWS so the original tests
+# still describe the original ten recalls. Order matters: the loader fault that copies one
+# recall's sold-at text onto the next shows up as two neighbouring rows with the same text.
+EDGE_ROWS = [
+    # Fiscal year 2026 (number 26-xxx) but announced in calendar 2025.
+    ("26001", "Kite Recalls Lanterns Due to Fire Hazard", "2025-10-09", "Lantern", "Fire", "About 5,000", 5000, "Lowe's stores nationwide"),
+    # The title names Walmart; the product was sold on Amazon.
+    ("26002", "Walmart Recalls Mainstays Kettles Due to Burn Hazard", "2026-03-02", "Kettle", "Burn", "About 9,000", 9000, "Online at Amazon.com from May 2025 through January 2026 for about $20."),
+    # Two figures, only the first stored. "Wal-Mart" spelling. A missing space before www.
+    ("26003", "Lumen Recalls Steamers Due to Burn Hazard", "2026-03-03", "Steamer", "Burn", "About 75,400 travel steamers and about 119,000 mini steamers", 75400, "Wal-Mart stores and online atwww.Target.com"),
+    # Refers to an earlier recall. Punctuated retailer names.
+    ("26004", "Moss Expands Recall of Grill Brushes Due to Ingestion Hazard", "2026-03-04", "Grill Brush", "Ingestion", "About 2,000 additional brushes (Moss previously recalled 6,000 brushes in January 2026)", 2000, "T.J. Maxx and Kohl's stores nationwide from June 2025 through January 2026 for about $12."),
+    # Sold-at text copied from the row above; the title says where it was really sold.
+    ("26005", "Nook Robes Recalled Due to Burn Hazard; Sold Exclusively on Walmart.com", "2026-03-04", "Robe", "Burn", "About 800 (In addition, about 40 were sold in Canada)", 800, "T.J. Maxx and Kohl's stores nationwide from June 2025 through January 2026 for about $12."),
+    # Sold-at text cut off before the retailer.
+    ("26006", "Opal Recalls Play Kitchens Due to Tip-Over Hazard", "2026-03-06", "Play Kitchen", "Tip-over", "About 300", 300, "The play kitchens were sold"),
+    # "targeted" is not Target.
+    ("26007", "Pine Recalls Dart Sets Due to Laceration Hazard", "2026-03-07", "Dart Set", "Laceration", "About 60 13-Piece Sets", 60, "Sold through targeted online ads and at Ace Hardware stores"),
+    # CPSC's own typo: 17,370 units, stored as 17.
+    ("26009", "Quill Recalls Boilers Due to Carbon Monoxide Hazard", "2026-03-09", "Boiler", "Carbon monoxide", "About 17, 370", 17, "Independent contractors nationwide"),
+]
+
+
+def build(path: str, rows: list = ROWS) -> None:
     con = sqlite3.connect(path)
     con.executescript(SCHEMA)
-    for i, (number, title, date, product, hazard, units_text, units, sold_at) in enumerate(ROWS, start=1):
+    for i, (number, title, date, product, hazard, units_text, units, sold_at) in enumerate(rows, start=1):
         con.execute(
             "INSERT INTO recalls VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (i, number, title, date, date, f"This recall involves {product}.", hazard, "Stop using it and contact the firm.",

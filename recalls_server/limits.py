@@ -15,9 +15,19 @@ def clamp_limit(limit: int | None) -> int:
     return min(limit, MAX_LIMIT)
 
 
+def sent_size(payload: dict) -> int:
+    """Length of the text the client receives. The MCP SDK sends dict results as indented JSON,
+    so measure that, not the compact form (which is roughly 15% smaller)."""
+    return len(json.dumps(payload, ensure_ascii=False, indent=2))
+
+
 def fit(payload: dict, key: str = "results") -> dict:
-    """Trim the list under `key` until the serialized payload fits the size budget."""
+    """Trim the list under `key` until the serialized payload fits the size budget.
+
+    Callers that page must advance by the number of items left after trimming, not by the limit
+    they asked for, or the trimmed items are never returned.
+    """
     items = payload.get(key) or []
-    while items and len(json.dumps(payload, ensure_ascii=False)) > MAX_RESPONSE_CHARS:
+    while items and sent_size(payload) > MAX_RESPONSE_CHARS:
         items.pop()
     return payload
